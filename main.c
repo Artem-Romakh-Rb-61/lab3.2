@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 #include <math.h>
+#include <time.h>
 
 /* Обчислення математичної функції варіанта 14. */
 double function(double x)
@@ -25,9 +26,30 @@ double derivative(double x)
 }
 
 /**
- * Керування обчисленнями після досягнення
- * встановленого обмеження кількості ітерацій.
+ * Чисельна перевірка монотонності функції.
+ * Аналізується знак похідної у 1001 точці.
  */
+int checkInterval(double a, double b)
+{
+    double d = derivative(a);
+
+    if (!isfinite(d) || d == 0)
+        return 0;
+
+    for (int i = 1; i <= 1000; i++)
+    {
+        double x = a + (b - a) * (i / 1000.0);
+        double dx = derivative(x);
+
+        if (!isfinite(dx) || dx == 0 ||
+            (dx < 0) != (d < 0))
+            return 0;
+    }
+
+    return 1;
+}
+
+/* Керування обчисленнями після досягнення ліміту. */
 int continueCalculation(int *unlimited)
 {
     int choice;
@@ -48,9 +70,8 @@ int continueCalculation(int *unlimited)
 }
 
 /**
- * Розв'язання нелінійного рівняння обраним методом.
- * Підтримується покрокове виведення результатів
- * та керування обмеженням кількості ітерацій.
+ * Чисельне розв'язання нелінійного рівняння
+ * методом хорд або половинного ділення.
  */
 void solve(double a, double b, double eps,
            int max, int method, int debug)
@@ -59,9 +80,12 @@ void solve(double a, double b, double eps,
     double fa = function(a), fb = function(b);
     int i = 0, unlimited = 0, success = 0;
 
+    /* Початок вимірювання процесорного часу. */
+    clock_t start = clock();
+
     while (1)
     {
-        /* Контроль встановленого ліміту ітерацій. */
+        /* Контроль максимальної кількості ітерацій. */
         if (!unlimited && i > 0 && i % max == 0)
         {
             if (!continueCalculation(&unlimited))
@@ -84,11 +108,11 @@ void solve(double a, double b, double eps,
         fx = function(x);
         i++;
 
-        /* Контроль коректності чисельних обчислень. */
+        /* Перевірка коректності обчислень. */
         if (!isfinite(x) || !isfinite(fx))
             break;
 
-        /* Виведення проміжних результатів налагодження. */
+        /* Виведення результатів кожної ітерації. */
         if (debug)
             printf("%4d | %.12f | %.6e\n", i, x, fx);
 
@@ -109,7 +133,7 @@ void solve(double a, double b, double eps,
             break;
         }
 
-        /* Звуження проміжку ізоляції кореня. */
+        /* Оновлення меж проміжку ізоляції кореня. */
         if ((fa < 0) != (fx < 0))
         {
             b = x;
@@ -122,10 +146,16 @@ void solve(double a, double b, double eps,
         }
     }
 
-    /* Виведення остаточних або проміжних результатів. */
-    printf("\nRoot approximation = %.12f\n", x);
+    /* Завершення вимірювання процесорного часу. */
+    clock_t finish = clock();
+    double seconds = (double)(finish - start) / CLOCKS_PER_SEC;
+
+    /* Формування підсумкових результатів обчислення. */
+    printf("\n========== RESULTS ==========\n");
+    printf("Root approximation = %.12f\n", x);
     printf("f(x) = %.10e\n", function(x));
     printf("Iterations = %d\n", i);
+    printf("CPU time = %.6f s\n", seconds);
 
     if (success)
         printf("Required accuracy achieved.\n");
@@ -138,7 +168,7 @@ int main(void)
     double a, b, eps, fa, fb;
     int method, max, debug;
 
-    /* Формування меню вибору чисельного методу. */
+    /* Формування текстового меню користувача. */
     printf("1 - Bisection method\n");
     printf("2 - Chord method\n");
     printf("Select method: ");
@@ -165,6 +195,7 @@ int main(void)
     if (fa == 0 || fb == 0)
     {
         printf("Root = %.12f\n", fa == 0 ? a : b);
+        printf("f(x) = 0\n");
         printf("Iterations = 0\n");
         return 0;
     }
@@ -175,7 +206,21 @@ int main(void)
         return 1;
     }
 
-    /* Введення допустимої похибки обчислення. */
+    /* Чисельна перевірка проміжку ізоляції кореня. */
+    printf("f(a) = %.6e\n", fa);
+    printf("f(b) = %.6e\n", fb);
+    printf("f'(a) = %.6e\n", derivative(a));
+    printf("f'(b) = %.6e\n", derivative(b));
+
+    if (!checkInterval(a, b))
+    {
+        printf("Monotonicity check failed. Try a smaller interval.\n");
+        return 1;
+    }
+
+    printf("Numerical monotonicity check passed.\n");
+
+    /* Введення допустимої похибки. */
     printf("Enter accuracy: ");
 
     if (scanf("%lf", &eps) != 1 ||
@@ -188,14 +233,14 @@ int main(void)
     if (scanf("%d", &max) != 1 || max <= 0)
         return 1;
 
-    /* Активація режиму покрокового налагодження. */
+    /* Налаштування режиму покрокового виведення. */
     printf("Debug mode (0 - No, 1 - Yes): ");
 
     if (scanf("%d", &debug) != 1 ||
         (debug != 0 && debug != 1))
         return 1;
 
-    /* Запуск обраного методу розв'язання рівняння. */
+    /* Запуск чисельного розв'язання рівняння. */
     solve(a, b, eps, max, method, debug);
 
     return 0;
