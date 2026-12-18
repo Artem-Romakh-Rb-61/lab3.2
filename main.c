@@ -25,22 +25,20 @@ double derivative(double x)
 }
 
 /**
- * Пошук кореня методом половинного ділення.
- * Параметр eps визначає допустиму похибку,
- * max визначає максимальну кількість ітерацій.
+ * Розв'язання рівняння методом половинного ділення.
+ * Проміжок послідовно звужується до заданої точності.
  */
 void bisection(double a, double b, double eps, int max)
 {
-    double x = a;
+    double x;
     int i = 0;
 
-    /* Послідовне звуження проміжку ізоляції кореня. */
     while ((b - a) / 2 > eps && i < max)
     {
         x = a + (b - a) / 2;
         i++;
 
-        /* Визначення половини проміжку, що містить корінь. */
+        /* Перевірка точного кореня та зміни знака. */
         if (function(x) == 0)
         {
             a = b = x;
@@ -53,18 +51,69 @@ void bisection(double a, double b, double eps, int max)
             a = x;
     }
 
-    /* Обчислення остаточного наближення кореня. */
+    /* Виведення отриманого наближення кореня. */
     x = a + (b - a) / 2;
 
-    /* Виведення результатів чисельного обчислення. */
     printf("\nRoot approximation = %.10f\n", x);
     printf("f(x) = %.10e\n", function(x));
     printf("Iterations = %d\n", i);
 
     if ((b - a) / 2 > eps)
         printf("Iteration limit reached.\n");
-    else
-        printf("Required accuracy achieved.\n");
+}
+
+/**
+ * Розв'язання рівняння методом хорд.
+ * Нове наближення визначається точкою перетину
+ * хорди графіка функції з віссю аргументів.
+ */
+void chord(double a, double b, double eps, int max)
+{
+    double x = a, previous;
+    double fa, fb, fx;
+    int i = 0, success = 0;
+
+    do
+    {
+        previous = x;
+        fa = function(a);
+        fb = function(b);
+
+        /* Захист від ділення на нуль. */
+        if (fb == fa)
+            break;
+
+        /* Обчислення нового наближення методом хорд. */
+        x = a - (fa / (fb - fa)) * (b - a);
+        fx = function(x);
+        i++;
+
+        if (!isfinite(x) || !isfinite(fx))
+            break;
+
+        /* Перевірка критерію завершення обчислень. */
+        if (fx == 0 || (i > 1 &&
+            fabs(x - previous) <= eps && fabs(fx) <= eps))
+        {
+            success = 1;
+            break;
+        }
+
+        /* Оновлення меж проміжку ізоляції кореня. */
+        if ((fa < 0) != (fx < 0))
+            b = x;
+        else
+            a = x;
+
+    } while (i < max);
+
+    /* Виведення результатів методу хорд. */
+    printf("\nRoot approximation = %.10f\n", x);
+    printf("f(x) = %.10e\n", function(x));
+    printf("Iterations = %d\n", i);
+
+    if (!success)
+        printf("Required accuracy not confirmed.\n");
 }
 
 int main(void)
@@ -72,7 +121,7 @@ int main(void)
     double a, b, eps, fa, fb;
     int method, max;
 
-    /* Вибір чисельного методу розв'язання рівняння. */
+    /* Формування меню вибору чисельного методу. */
     printf("1 - Bisection method\n");
     printf("2 - Chord method\n");
     printf("Select method: ");
@@ -84,7 +133,7 @@ int main(void)
         return 1;
     }
 
-    /* Введення та перевірка меж проміжку. */
+    /* Введення та валідація меж проміжку. */
     printf("Enter a and b: ");
 
     if (scanf("%lf %lf", &a, &b) != 2 ||
@@ -95,7 +144,7 @@ int main(void)
         return 1;
     }
 
-    /* Перевірка знаків функції на межах проміжку. */
+    /* Перевірка значень функції на межах проміжку. */
     fa = function(a);
     fb = function(b);
 
@@ -118,7 +167,7 @@ int main(void)
         return 1;
     }
 
-    /* Введення допустимої похибки обчислення. */
+    /* Введення допустимої похибки. */
     printf("Enter accuracy: ");
 
     if (scanf("%lf", &eps) != 1 ||
@@ -128,7 +177,7 @@ int main(void)
         return 1;
     }
 
-    /* Введення максимальної кількості ітерацій. */
+    /* Введення обмеження кількості ітерацій. */
     printf("Enter maximum iterations: ");
 
     if (scanf("%d", &max) != 1 || max <= 0)
@@ -137,11 +186,11 @@ int main(void)
         return 1;
     }
 
-    /* Виклик обраного методу розв'язання рівняння. */
+    /* Виконання обраного чисельного методу. */
     if (method == 1)
         bisection(a, b, eps, max);
     else
-        printf("Chord method is not implemented yet.\n");
+        chord(a, b, eps, max);
 
     return 0;
 }
