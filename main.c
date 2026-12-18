@@ -25,101 +25,118 @@ double derivative(double x)
 }
 
 /**
- * Розв'язання рівняння методом половинного ділення.
- * Проміжок послідовно звужується до заданої точності.
+ * Керування обчисленнями після досягнення
+ * встановленого обмеження кількості ітерацій.
  */
-void bisection(double a, double b, double eps, int max)
+int continueCalculation(int *unlimited)
 {
-    double x;
-    int i = 0;
+    int choice;
 
-    while ((b - a) / 2 > eps && i < max)
-    {
-        x = a + (b - a) / 2;
-        i++;
+    printf("\nIteration limit reached.\n");
+    printf("1 - Continue with the same limit\n");
+    printf("2 - Continue without limit\n");
+    printf("3 - Stop calculation\n");
+    printf("Select option: ");
 
-        /* Перевірка точного кореня та зміни знака. */
-        if (function(x) == 0)
-        {
-            a = b = x;
-            break;
-        }
+    if (scanf("%d", &choice) != 1)
+        return 0;
 
-        if ((function(a) < 0) != (function(x) < 0))
-            b = x;
-        else
-            a = x;
-    }
+    if (choice == 2)
+        *unlimited = 1;
 
-    /* Виведення отриманого наближення кореня. */
-    x = a + (b - a) / 2;
-
-    printf("\nRoot approximation = %.10f\n", x);
-    printf("f(x) = %.10e\n", function(x));
-    printf("Iterations = %d\n", i);
-
-    if ((b - a) / 2 > eps)
-        printf("Iteration limit reached.\n");
+    return choice == 1 || choice == 2;
 }
 
 /**
- * Розв'язання рівняння методом хорд.
- * Нове наближення визначається точкою перетину
- * хорди графіка функції з віссю аргументів.
+ * Розв'язання нелінійного рівняння обраним методом.
+ * Підтримується покрокове виведення результатів
+ * та керування обмеженням кількості ітерацій.
  */
-void chord(double a, double b, double eps, int max)
+void solve(double a, double b, double eps,
+           int max, int method, int debug)
 {
-    double x = a, previous;
-    double fa, fb, fx;
-    int i = 0, success = 0;
+    double x = a, previous, fx;
+    double fa = function(a), fb = function(b);
+    int i = 0, unlimited = 0, success = 0;
 
-    do
+    while (1)
     {
+        /* Контроль встановленого ліміту ітерацій. */
+        if (!unlimited && i > 0 && i % max == 0)
+        {
+            if (!continueCalculation(&unlimited))
+                break;
+        }
+
         previous = x;
-        fa = function(a);
-        fb = function(b);
 
-        /* Захист від ділення на нуль. */
-        if (fb == fa)
-            break;
+        /* Обчислення нового наближення кореня. */
+        if (method == 1)
+            x = a + (b - a) / 2;
+        else
+        {
+            if (fb == fa)
+                break;
 
-        /* Обчислення нового наближення методом хорд. */
-        x = a - (fa / (fb - fa)) * (b - a);
+            x = a - fa / (fb - fa) * (b - a);
+        }
+
         fx = function(x);
         i++;
 
+        /* Контроль коректності чисельних обчислень. */
         if (!isfinite(x) || !isfinite(fx))
             break;
 
-        /* Перевірка критерію завершення обчислень. */
-        if (fx == 0 || (i > 1 &&
-            fabs(x - previous) <= eps && fabs(fx) <= eps))
+        /* Виведення проміжних результатів налагодження. */
+        if (debug)
+            printf("%4d | %.12f | %.6e\n", i, x, fx);
+
+        /* Перевірка досягнення заданої точності. */
+        if (fx == 0 ||
+            (method == 1 && (b - a) / 2 <= eps) ||
+            (method == 2 && i > 1 &&
+             fabs(x - previous) <= eps && fabs(fx) <= eps))
         {
             success = 1;
             break;
         }
 
-        /* Оновлення меж проміжку ізоляції кореня. */
+        /* Захист від втрати чисельної точності. */
+        if (x <= a || x >= b)
+        {
+            printf("Numerical precision limit reached.\n");
+            break;
+        }
+
+        /* Звуження проміжку ізоляції кореня. */
         if ((fa < 0) != (fx < 0))
+        {
             b = x;
+            fb = fx;
+        }
         else
+        {
             a = x;
+            fa = fx;
+        }
+    }
 
-    } while (i < max);
-
-    /* Виведення результатів методу хорд. */
-    printf("\nRoot approximation = %.10f\n", x);
+    /* Виведення остаточних або проміжних результатів. */
+    printf("\nRoot approximation = %.12f\n", x);
     printf("f(x) = %.10e\n", function(x));
     printf("Iterations = %d\n", i);
 
-    if (!success)
-        printf("Required accuracy not confirmed.\n");
+    if (success)
+        printf("Required accuracy achieved.\n");
+    else
+        printf("Calculation stopped without confirmed accuracy.\n");
 }
 
 int main(void)
 {
     double a, b, eps, fa, fb;
-    int method, max;
+    int method, max, debug;
 
     /* Формування меню вибору чисельного методу. */
     printf("1 - Bisection method\n");
@@ -128,10 +145,7 @@ int main(void)
 
     if (scanf("%d", &method) != 1 ||
         (method != 1 && method != 2))
-    {
-        printf("Invalid method!\n");
         return 1;
-    }
 
     /* Введення та валідація меж проміжку. */
     printf("Enter a and b: ");
@@ -139,24 +153,18 @@ int main(void)
     if (scanf("%lf %lf", &a, &b) != 2 ||
         !isfinite(a) || !isfinite(b) ||
         a >= b || !isfinite(b - a))
-    {
-        printf("Invalid interval!\n");
         return 1;
-    }
 
-    /* Перевірка значень функції на межах проміжку. */
+    /* Перевірка значень функції на межах. */
     fa = function(a);
     fb = function(b);
 
     if (!isfinite(fa) || !isfinite(fb))
-    {
-        printf("Invalid function values!\n");
         return 1;
-    }
 
     if (fa == 0 || fb == 0)
     {
-        printf("Root = %.10f\n", fa == 0 ? a : b);
+        printf("Root = %.12f\n", fa == 0 ? a : b);
         printf("Iterations = 0\n");
         return 0;
     }
@@ -167,30 +175,28 @@ int main(void)
         return 1;
     }
 
-    /* Введення допустимої похибки. */
+    /* Введення допустимої похибки обчислення. */
     printf("Enter accuracy: ");
 
     if (scanf("%lf", &eps) != 1 ||
         !isfinite(eps) || eps <= 0)
-    {
-        printf("Invalid accuracy!\n");
         return 1;
-    }
 
-    /* Введення обмеження кількості ітерацій. */
+    /* Встановлення максимальної кількості ітерацій. */
     printf("Enter maximum iterations: ");
 
     if (scanf("%d", &max) != 1 || max <= 0)
-    {
-        printf("Invalid iteration limit!\n");
         return 1;
-    }
 
-    /* Виконання обраного чисельного методу. */
-    if (method == 1)
-        bisection(a, b, eps, max);
-    else
-        chord(a, b, eps, max);
+    /* Активація режиму покрокового налагодження. */
+    printf("Debug mode (0 - No, 1 - Yes): ");
+
+    if (scanf("%d", &debug) != 1 ||
+        (debug != 0 && debug != 1))
+        return 1;
+
+    /* Запуск обраного методу розв'язання рівняння. */
+    solve(a, b, eps, max, method, debug);
 
     return 0;
 }
